@@ -14,6 +14,40 @@ import urllib.parse
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PUBLIC_DIR = os.path.join(SCRIPT_DIR, "public")
 
+_TRUSTED_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
+def _is_trusted_host(value) -> bool:
+    """True only for loopback Host headers (DNS-rebinding guard)."""
+    if not value:
+        return False
+    host = str(value).split("@")[-1].split(",")[0].strip()
+    if host.startswith("["):
+        hostname = host[1:].split("]")[0]
+    else:
+        try:
+            import ipaddress as _ip
+            if _ip.ip_address(host).is_loopback:
+                return True
+        except ValueError:
+            hostname = host.split(":")[0].strip().lower()
+    return hostname in _TRUSTED_HOSTS
+
+
+def _cors_origin(handler) -> str:
+    """Echo the Origin only when it is local; never '*'."""
+    origin = handler.headers.get("Origin", "")
+    if not origin:
+        return "http://127.0.0.1"
+    try:
+        from urllib.parse import urlparse
+        u = urlparse(origin)
+    except Exception:
+        return "http://127.0.0.1"
+    if u.scheme in ("http", "https") and (u.hostname or "") in _TRUSTED_HOSTS:
+        return origin
+    return "http://127.0.0.1"
+
 REALITIES = [
     {
         "id": "gold",
@@ -169,10 +203,69 @@ void main() {
 
 
 class RealityForgeHandler(http.server.SimpleHTTPRequestHandler):
+    server_version = "RealityForge"
+    sys_version = ""
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=PUBLIC_DIR, **kwargs)
 
+    def _deny_non_loopback_host(self) -> bool:
+        """Reject DNS-rebinding style Host headers with 403. True when denied."""
+        if not _is_trusted_host(self.headers.get("Host", "")):
+            body = b'{"error": "Forbidden: non-loopback Host header"}'
+            self.send_response(403)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return True
+        return False
+
+    def _send_security_headers(self) -> None:
+        """Loopback-hardened security headers on every response.
+
+        No X-Frame-Options on purpose: it cannot express an allowlist and
+        SAMEORIGIN would break the first-party Studio embed on :3000. The
+        CSP frame-ancestors allowlist below is the enforced policy.
+        NOTE: script/style 'unsafe-inline' covers this page's own first-party
+        realities data + init scripts + presentational attributes (audited: no
+        eval, no remote code, no external fetches — all scripts same-origin).
+        Google Fonts allowlisted for the JetBrains Mono / Space Grotesk / Syne
+        webfonts.
+        """
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; "
+            "script-src 'self' 'unsafe-inline'; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            "img-src 'self' data: blob:; "
+            "font-src 'self' data: https://fonts.gstatic.com; "
+            "connect-src 'self' http://127.0.0.1:* http://localhost:*; "
+            "frame-ancestors 'self' http://127.0.0.1:3000 http://localhost:3000 http://127.0.0.1:* http://localhost:*; "
+            "base-uri 'self'; "
+            "object-src 'none'"
+        )
+
+    def end_headers(self) -> None:
+        self._send_security_headers()
+        super().end_headers()
+
+    def do_OPTIONS(self) -> None:
+        """Handle CORS preflight requests."""
+        if self._deny_non_loopback_host():
+            return
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", _cors_origin(self))
+        self.send_header("Vary", "Origin")
+        self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
+
     def do_GET(self):
+        if self._deny_non_loopback_host():
+            return
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
         query = urllib.parse.parse_qs(parsed.query)
@@ -180,7 +273,8 @@ class RealityForgeHandler(http.server.SimpleHTTPRequestHandler):
         if path in ("/health", "/api/health"):
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Origin", _cors_origin(self))
+            self.send_header("Vary", "Origin")
             self.end_headers()
             self.wfile.write(
                 json.dumps(
@@ -199,7 +293,8 @@ class RealityForgeHandler(http.server.SimpleHTTPRequestHandler):
         if path == "/api/status":
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Origin", _cors_origin(self))
+            self.send_header("Vary", "Origin")
             self.end_headers()
             self.wfile.write(
                 json.dumps(
@@ -217,7 +312,8 @@ class RealityForgeHandler(http.server.SimpleHTTPRequestHandler):
         if path == "/api/realities":
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Origin", _cors_origin(self))
+            self.send_header("Vary", "Origin")
             self.end_headers()
             self.wfile.write(json.dumps({"realities": REALITIES}).encode("utf-8"))
             return
@@ -234,7 +330,8 @@ class RealityForgeHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_header("Content-Type", "text/css")
             else:
                 self.send_header("Content-Type", "text/plain")
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Origin", _cors_origin(self))
+            self.send_header("Vary", "Origin")
             self.end_headers()
             self.wfile.write(compiled.encode("utf-8"))
             return
