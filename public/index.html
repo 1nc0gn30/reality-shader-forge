@@ -610,6 +610,9 @@
           <button class="btn btn-outline" type="button" onclick="resetActiveReality()">
             ↺ Reset Theme
           </button>
+          <button class="btn btn-outline" id="btn-share-theme" type="button" title="Copy shareable theme link">
+            ⧉ Share Theme
+          </button>
           <button class="btn btn-outline" type="button" onclick="captureCanvasFrame()" style="border-color: rgba(56,189,248,0.4); color: #38BDF8;">
             📸 Snapshot PNG
           </button>
@@ -662,6 +665,7 @@
     </div>
   </footer>
 
+  <script src="reality_share.js"></script>
   <script>
     const REALITIES = [
       {
@@ -766,6 +770,53 @@
 
     function resetActiveReality() {
       selectReality(currentReality);
+    }
+
+    // Shareable theme links (?reality=&p=&s=&v=&speed=). Prefill only — pure client-side render.
+    function buildThemeLink() {
+      const q = (typeof RealityShare !== 'undefined') ? RealityShare.buildThemeQuery({
+        reality: currentReality && currentReality.id,
+        p: document.getElementById('primaryPicker').value,
+        s: document.getElementById('secondaryPicker').value,
+        v: document.getElementById('voidPicker').value,
+        speed: particleSpeed
+      }) : '';
+      return window.location.origin + window.location.pathname + q;
+    }
+    function applyThemeViewFromURL() {
+      if (window.__themeViewConsumed || typeof RealityShare === 'undefined') return;
+      window.__themeViewConsumed = true;
+      const v = RealityShare.parseThemeView(window.location.search || '');
+      if (!v) return;
+      if (v.reality) {
+        const r = REALITIES.find(x => x.id === v.reality);
+        if (r) selectReality(r);
+      }
+      if (v.p) document.getElementById('primaryPicker').value = v.p;
+      if (v.s) document.getElementById('secondaryPicker').value = v.s;
+      if (v.v) document.getElementById('voidPicker').value = v.v;
+      if (v.p || v.s || v.v) updateTheme();
+      if (typeof v.speed === 'number') {
+        const sl = document.getElementById('speedSlider');
+        if (sl) {
+          sl.value = v.speed;
+          updateSliders();
+        }
+      }
+    }
+    function fallbackCopyThemeLink(link, done) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = link;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (e) { /* clipboard unavailable; link still built */ }
+      if (done) done();
     }
 
     function updateSliders() {
@@ -1033,6 +1084,23 @@ void main() {
       initRealities();
       initParticles();
       selectReality(REALITIES[0]);
+      const btnShareTheme = document.getElementById('btn-share-theme');
+      if (btnShareTheme) {
+        btnShareTheme.addEventListener('click', () => {
+          const link = buildThemeLink();
+          const done = () => {
+            const orig = btnShareTheme.innerHTML;
+            btnShareTheme.innerHTML = '✓ Theme link copied';
+            setTimeout(() => { btnShareTheme.innerHTML = orig; }, 1600);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(link).then(done).catch(() => { fallbackCopyThemeLink(link, done); });
+          } else {
+            fallbackCopyThemeLink(link, done);
+          }
+        });
+      }
+      try { applyThemeViewFromURL(); } catch (e) { /* default reality already loaded */ }
       animateShader();
     });
   </script>
