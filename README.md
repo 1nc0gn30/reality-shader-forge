@@ -1,43 +1,48 @@
+<div align="center">
+
 # Zoth Reality Shader & Theme Forge
 
-Interactive WebGL/Canvas shader synthesizer and ZothOS desktop theme compiler (`v3.4.0`). Customizes five color palettes ("Zoth Realities") and compiles deterministic KDE Plasma `.colors` schemes, Alacritty `.toml` terminal configs, CSS `:root` design tokens, and `zothos/reality/v3` JSON descriptors. Zero external Python runtime dependencies.
+<p>WebGL/Canvas shader synthesizer and ZothOS desktop theme compiler (v3.4.0) with zero Python runtime dependencies.</p>
 
-- **Version**: `3.4.0`
-- **Default Loopback Endpoint**: `http://127.0.0.1:8134`
-- **Zoth Studio v2 Dossier**: [https://zoth.nullai.tech/tools/reality-shader-forge](https://zoth.nullai.tech/tools/reality-shader-forge)
-- **Author**: 1nc0gn30 (`@1nc0gn30` · [https://1nc0gn30.si](https://1nc0gn30.si)) & NullAI ([https://nullai.tech](https://nullai.tech))
-- **License**: MIT (100% free and open-source)
+![version](https://img.shields.io/badge/version-3.4.0-blue?style=flat-square)
+![license](https://img.shields.io/badge/license-MIT-green?style=flat-square)
+![port](https://img.shields.io/badge/port-8134-lightgrey?style=flat-square)
+![tests](https://img.shields.io/badge/tests-pytest-yellow?style=flat-square)
 
-## Overview
+<br/>
 
-Zoth Reality Shader & Theme Forge (`reality-shader-forge`) provides both an interactive browser workstation (`public/index.html`) and a zero-dependency Python HTTP/CLI compiler (`server.py`, `bin/reality-shader-forge`):
+![Reality Shader Forge preview](public/og-banner.jpg)
 
-- **Five Zoth Realities**: `gold` (`Aurum Gold`), `emerald` (`Sovereign Emerald`), `cyan` (`Cyber Cyan`), `crimson` (`Ghost Crimson`), and `purple` (`Void Obsidian`).
-- **Deterministic Output Formats**:
-  - `kde` — KDE Plasma 6 `[General]`, `[Colors:Window]`, `[Colors:Selection]`, and `[Colors:Button]` RGB `.colors` scheme (`ZothOS-<reality>`).
-  - `alacritty` — Alacritty TOML `[colors.primary]`, `[colors.cursor]`, `[colors.selection]`, and `[colors.normal]` configuration.
-  - `css` — CSS `:root` custom properties (`--zoth-reality-primary`, `--zoth-reality-secondary`, `--zoth-reality-void`, `--zoth-reality-surface`, `--zoth-reality-text`, `--zoth-border-accent`, `--zoth-shadow-glow`).
-  - `frag` — GLSL fragment shader (`.frag`) for procedural kinetic particle / reality waves.
-  - `vert` — GLSL standard screen quad vertex shader (`.vert`).
-  - `json` — Structured `zothos/reality/v3` palette descriptor.
-- **Unicode Braille TUI (`bin/reality-shader-forge-tui`)**: Terminal sparkline (`U+2800`) telemetry and benchmark harness.
+</div>
 
-## Architecture
+| Realities | Output formats | Default port | Python dependencies |
+| :---: | :---: | :---: | :---: |
+| 5 | 6 (`kde`, `alacritty`, `css`, `json`, `frag`, `vert`) | `8134` | 0 (stdlib only) |
 
-```text
-reality-shader-forge/
-├── bin/
-│   ├── reality-shader-forge                # Theme compiler & status CLI
-│   └── reality-shader-forge-tui            # Unicode U+2800 Braille TUI & benchmark
-├── electron/main.cjs                       # Optional desktop shell wrapper (:8134)
-├── public/index.html                       # Interactive shader & theme preview workstation
-├── server.py                               # ThreadingTCPServer REST API & static host (:8134)
-└── tests/test_reality_shader_forge.py      # Pytest compiler, CLI, & HTTP API suite
-```
+## What It Does
 
-## Quickstart
+Compiles one of five color palettes ("Zoth Realities") into deterministic desktop and web theme files, served with an interactive browser workstation (`public/index.html`) and a zero-dependency Python HTTP/CLI compiler (`server.py`, `bin/reality-shader-forge`).
 
-Clone the repository and start the local server on `127.0.0.1:8134`:
+| ID | Name | Primary | Void |
+| :--- | :--- | :--- | :--- |
+| `gold` | Aurum Gold | `#D4AF37` | `#05060A` |
+| `emerald` | Sovereign Emerald | `#10B981` | `#040806` |
+| `cyan` | Cyber Cyan | `#38BDF8` | `#04070B` |
+| `crimson` | Ghost Crimson | `#F43F5E` | `#0A0406` |
+| `purple` | Void Obsidian | `#8B5CF6` | `#06040A` |
+
+Output formats:
+
+- `kde` — KDE Plasma 6 `[General]`, `[Colors:Window]`, `[Colors:Selection]`, `[Colors:Button]` RGB `.colors` scheme (`ZothOS-<reality>`).
+- `alacritty` — Alacritty TOML `[colors.primary]`, `[colors.cursor]`, `[colors.selection]`, `[colors.normal]`.
+- `css` — CSS `:root` custom properties (`--zoth-reality-primary`, `--zoth-reality-secondary`, `--zoth-reality-void`, `--zoth-reality-surface`, `--zoth-reality-text`, `--zoth-border-accent`, `--zoth-shadow-glow`).
+- `frag` — GLSL fragment shader (`.frag`) for procedural kinetic particle / reality waves.
+- `vert` — GLSL standard screen quad vertex shader (`.vert`).
+- `json` — Structured `zothos/reality/v3` palette descriptor.
+
+Also included: Unicode Braille TUI (`bin/reality-shader-forge-tui`) with terminal sparkline (`U+2800`) telemetry and benchmark harness, and an optional desktop shell wrapper (`electron/main.cjs`, port `8134`).
+
+## 30-Second Quickstart
 
 ```bash
 git clone https://github.com/1nc0gn30/reality-shader-forge.git
@@ -51,49 +56,67 @@ Verify service health:
 curl -s http://127.0.0.1:8134/health
 ```
 
-## CLI & API Usage
+On ZothOS v3.4.0 workstations, `reality-shader-forge` and `reality-shader-forge-tui` are installed on the system `PATH` and connect to the Zoth Studio v2 dossier (`https://zoth.nullai.tech/tools/reality-shader-forge`) over loopback `127.0.0.1:8134`.
 
-### CLI (`bin/reality-shader-forge`)
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["Browser workstation<br/>public/index.html"] --> API["server.py :8134<br/>ThreadingTCPServer"]
+    CLI["bin/reality-shader-forge<br/>--reality --format"] --> API
+    TUI["bin/reality-shader-forge-tui<br/>--json --benchmark"] --> API
+    API --> C["compile_theme()"]
+    C --> KDE["KDE .colors"]
+    C --> TOML["Alacritty .toml"]
+    C --> CSS["CSS :root tokens"]
+    C --> GLSL["GLSL frag + vert"]
+    C --> JSON["zothos/reality/v3 JSON"]
+```
+
+<details>
+<summary>Repository layout</summary>
+
+```text
+reality-shader-forge/
+├── bin/
+│   ├── reality-shader-forge                # Theme compiler & status CLI
+│   └── reality-shader-forge-tui            # Unicode U+2800 Braille TUI & benchmark
+├── electron/main.cjs                       # Optional desktop shell wrapper (:8134)
+├── public/index.html                       # Interactive shader & theme preview workstation
+├── server.py                               # ThreadingTCPServer REST API & static host (:8134)
+└── tests/test_reality_shader_forge.py      # Pytest compiler, CLI, & HTTP API suite
+```
+
+</details>
+
+## CLI & API
+
+| Interface | Command / Route | Purpose |
+| :--- | :--- | :--- |
+| CLI | `./bin/reality-shader-forge --help` | Show help |
+| CLI | `./bin/reality-shader-forge --version` | Show version (`3.4.0`) |
+| CLI | `./bin/reality-shader-forge --status --json` | Daemon and install status as JSON |
+| CLI | `./bin/reality-shader-forge --list [--json]` | List all five Zoth Realities |
+| CLI | `./bin/reality-shader-forge --reality <id> --format <fmt>` | Compile a theme to stdout (`kde`, `alacritty`, `css`, `json`) |
+| CLI | `./bin/reality-shader-forge --serve 8134` | Serve the HTTP workstation on port `8134` |
+| CLI | `./bin/reality-shader-forge-tui --json` | TUI telemetry and benchmark as JSON |
+| API | `GET /health`, `GET /api/health` | Service status, version, bound port, reality IDs |
+| API | `GET /api/status` | Online status, supported formats, reality names |
+| API | `GET /api/realities` | Full hex palette definitions for all five realities |
+| API | `GET /api/compile?reality=<id>&format=<fmt>` | Compile a theme (`reality=gold\|emerald\|cyan\|crimson\|purple`, `format=kde\|alacritty\|css\|json`) |
 
 ```bash
-# Help, version, and JSON status
-./bin/reality-shader-forge --help
-./bin/reality-shader-forge --version
-./bin/reality-shader-forge --status --json
-
-# List all five Zoth Realities
-./bin/reality-shader-forge --list
-./bin/reality-shader-forge --list --json
-
 # Compile a reality into KDE Plasma, Alacritty, CSS, or JSON
 ./bin/reality-shader-forge --reality emerald --format kde > ~/.local/share/color-schemes/ZothOS-emerald.colors
 ./bin/reality-shader-forge --reality gold --format alacritty > alacritty-gold.toml
 ./bin/reality-shader-forge --reality cyan --format css > reality-cyan.css
 ./bin/reality-shader-forge --reality crimson --format json
 
-# Launch the HTTP workstation on port 8134
-./bin/reality-shader-forge --serve 8134
-
 # Run the Unicode Braille TUI benchmark
 ./bin/reality-shader-forge-tui --json
 ```
 
-### ZothOS v3.4.0 Integration
-
-On ZothOS v3.4.0 workstations, `reality-shader-forge` and `reality-shader-forge-tui` are installed on the system `PATH` and connect to the Zoth Studio v2 dossier (`https://zoth.nullai.tech/tools/reality-shader-forge`) over loopback port `127.0.0.1:8134`.
-
-### REST API Endpoints (`127.0.0.1:8134`)
-
-| Method | Path | Description |
-| :--- | :--- | :--- |
-| `GET` | `/health`, `/api/health` | Service status, version (`3.4.0`), bound port, and reality IDs |
-| `GET` | `/api/status` | Online status, supported formats (`kde`, `alacritty`, `css`, `json`), and reality names |
-| `GET` | `/api/realities` | Full hex palette definitions for all five Zoth Realities |
-| `GET` | `/api/compile` | Compile a theme (`?reality=gold\|emerald\|cyan\|crimson\|purple&format=kde\|alacritty\|css\|json`) |
-
 ## Testing & Verification
-
-Install `pytest` if needed and run the test suite and secret scan:
 
 ```bash
 python3 -m pytest -q
@@ -104,6 +127,7 @@ gitleaks detect --source . --no-banner --redact
 ## Support
 
 Zoth Reality Shader & Theme Forge is 100% free and open-source with zero paywalls. Optional community support:
+
 - [Buy Us a Coffee via Stripe](https://buy.stripe.com/3cIfZg27PdKo2D64Ocfw40X)
 - **Solana Tip Address**: `GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK`
 
